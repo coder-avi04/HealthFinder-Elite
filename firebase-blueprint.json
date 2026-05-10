@@ -1,0 +1,101 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and role management",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "displayName": { "type": "string" },
+        "role": { "type": "string", "enum": ["patient", "hospital", "admin"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "email", "role", "createdAt"]
+    },
+    "SymptomAnalysis": {
+      "title": "Symptom Analysis",
+      "description": "Historical records of AI symptom analyses",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "symptoms": { "type": "string" },
+        "result": {
+          "type": "object",
+          "properties": {
+            "condition": { "type": "string" },
+            "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+            "recommendedSpecialties": { "type": "array", "items": { "type": "string" } },
+            "explanation": { "type": "string" },
+            "nextSteps": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "symptoms", "result", "createdAt"]
+    },
+    "PrescriptionAnalysis": {
+      "title": "Prescription Analysis",
+      "description": "Records of analyzed medical prescriptions",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "result": {
+          "type": "object",
+          "properties": {
+            "medications": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": { "type": "string" },
+                  "dosage": { "type": "string" },
+                  "frequency": { "type": "string" },
+                  "instructions": { "type": "string" }
+                }
+              }
+            },
+            "isValidPrescription": { "type": "boolean" },
+            "warnings": { "type": "array", "items": { "type": "string" } }
+          }
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "imageUrl", "result", "createdAt"]
+    },
+    "PatientRequest": {
+      "title": "Patient Request",
+      "description": "Triage requests sent to hospitals",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "patientName": { "type": "string" },
+        "age": { "type": "number" },
+        "symptoms": { "type": "string" },
+        "severity": { "type": "string", "enum": ["low", "medium", "high"] },
+        "status": { "type": "string", "enum": ["pending", "accepted", "resolved"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "patientName", "symptoms", "severity", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile data"
+    },
+    "/analyses/{analysisId}": {
+      "schema": "SymptomAnalysis",
+      "description": "Symptom analysis records"
+    },
+    "/prescriptions/{prescriptionId}": {
+      "schema": "PrescriptionAnalysis",
+      "description": "Prescription analysis records"
+    },
+    "/patient_requests/{requestId}": {
+      "schema": "PatientRequest",
+      "description": "Patient hospital intake requests"
+    }
+  }
+}
