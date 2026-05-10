@@ -21,8 +21,8 @@ export default function AuthPage() {
     try {
       await signInWithPopup(auth, googleProvider);
       navigate('/dashboard');
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Google login failed');
     } finally {
       setLoading(false);
     }
@@ -39,8 +39,8 @@ export default function AuthPage() {
         await createUserWithEmailAndPassword(auth, email, password);
       }
       navigate('/dashboard');
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'Authentication failed');
     } finally {
       setLoading(false);
     }

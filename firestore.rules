@@ -48,7 +48,7 @@ service cloud.firestore {
       
       function isValidUser(data) {
         return data.keys().hasAll(['uid', 'email', 'role', 'createdAt']) && 
-               data.keys().size() == 4 &&
+               data.keys().size() >= 4 && data.keys().size() <= 6 &&
                data.uid == request.auth.uid &&
                data.email is string && data.email.size() <= 100 &&
                data.role in ['patient', 'hospital', 'admin'] &&
@@ -93,6 +93,37 @@ service cloud.firestore {
       allow get: if isSignedIn() && (isOwner(existing().userId) || isAdmin());
       allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
       allow create: if isSignedIn() && isValidPrescription(incoming()) && isValidId(prescriptionId);
+      allow delete: if isAdmin();
+    }
+
+    // --- Medical History ---
+    match /medical_history/{historyId} {
+      function isValidHistory(data) {
+        return data.keys().hasAll(['userId', 'type', 'result', 'createdAt']) &&
+               data.keys().size() == 4 &&
+               data.userId == request.auth.uid &&
+               data.createdAt == request.time;
+      }
+
+      allow get: if isSignedIn() && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidHistory(incoming()) && isValidId(historyId);
+      allow delete: if isAdmin();
+    }
+
+    // --- Chat History ---
+    match /chat_history/{chatId} {
+      function isValidChat(data) {
+        return data.keys().hasAll(['userId', 'role', 'text', 'createdAt']) &&
+               data.keys().size() == 4 &&
+               data.userId == request.auth.uid &&
+               data.role in ['user', 'model'] &&
+               data.createdAt == request.time;
+      }
+
+      allow get: if isSignedIn() && (isOwner(existing().userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() && isValidChat(incoming()) && isValidId(chatId);
       allow delete: if isAdmin();
     }
 

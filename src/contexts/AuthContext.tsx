@@ -34,27 +34,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
-      setUser(user);
-      if (user) {
-        const userDoc = await getDoc(doc(db, 'users', user.uid));
-        if (userDoc.exists()) {
-          setProfile(userDoc.data() as UserProfile);
+      try {
+        setUser(user);
+        if (user) {
+          const userDoc = await getDoc(doc(db, 'users', user.uid));
+          if (userDoc.exists()) {
+            setProfile(userDoc.data() as UserProfile);
+          } else {
+            // New user - default to patient
+            const newProfile: UserProfile = {
+              uid: user.uid,
+              email: user.email || '',
+              displayName: user.displayName || 'Sovereign Patient',
+              role: 'patient',
+              createdAt: serverTimestamp(),
+            };
+            try {
+              await setDoc(doc(db, 'users', user.uid), newProfile);
+              setProfile(newProfile);
+            } catch (err) {
+              console.error("Failed to create user profile in Firestore", err);
+              // We set user but profile stays null if setDoc fails
+              // This will trigger ProtectedRoute to redirect or show error
+            }
+          }
         } else {
-          // New user
-          const newProfile: UserProfile = {
-            uid: user.uid,
-            email: user.email || '',
-            displayName: user.displayName || 'Sovereign Patient',
-            role: 'patient',
-            createdAt: serverTimestamp(),
-          };
-          await setDoc(doc(db, 'users', user.uid), newProfile);
-          setProfile(newProfile);
+          setProfile(null);
         }
-      } else {
-        setProfile(null);
+      } catch (error) {
+        console.error("Auth state change error:", error);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     });
 
     return () => unsubscribe();

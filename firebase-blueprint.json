@@ -78,6 +78,30 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["userId", "patientName", "symptoms", "severity", "status", "createdAt"]
+    },
+    "MedicalHistory": {
+      "title": "Medical History",
+      "description": "Combined medical events (prescriptions, etc)",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string" },
+        "result": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "result", "createdAt"]
+    },
+    "ChatHistory": {
+      "title": "Chat History",
+      "description": "Messages from AI medical chat sessions",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "role": { "type": "string", "enum": ["user", "model"] },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "role", "text", "createdAt"]
     }
   },
   "firestore": {
@@ -96,6 +120,14 @@
     "/patient_requests/{requestId}": {
       "schema": "PatientRequest",
       "description": "Patient hospital intake requests"
+    },
+    "/medical_history/{historyId}": {
+      "schema": "MedicalHistory",
+      "description": "User medical history entries"
+    },
+    "/chat_history/{chatId}": {
+      "schema": "ChatHistory",
+      "description": "User chat interaction logs"
     }
   }
 }

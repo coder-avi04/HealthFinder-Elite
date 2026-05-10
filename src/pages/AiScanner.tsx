@@ -3,10 +3,17 @@ import { motion, AnimatePresence } from 'motion/react';
 import { Upload, FileText, CheckCircle2, AlertTriangle, Loader2, Camera, ShieldAlert, Activity } from 'lucide-react';
 import { analyzePrescription, PrescriptionAnalysis } from '../services/gemini';
 import { GlassCard } from '../components/ui/GlassCard';
+import { db } from '../services/firebase';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { useAuth } from '../contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
 
 export default function AiScanner() {
+  const { profile } = useAuth();
+  const navigate = useNavigate();
   const [image, setImage] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [result, setResult] = useState<PrescriptionAnalysis | null>(null);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -29,7 +36,6 @@ export default function AiScanner() {
     setIsAnalyzing(true);
     setError(null);
     try {
-      // Remove data:image/jpeg;base64, prefix for Gemini
       const base64 = image.split(',')[1];
       const analysis = await analyzePrescription(base64);
       setResult(analysis);
@@ -37,6 +43,25 @@ export default function AiScanner() {
       setError(err instanceof Error ? err.message : 'Analysis failed');
     } finally {
       setIsAnalyzing(false);
+    }
+  };
+
+  const handleSaveResult = async () => {
+    if (!result || !profile?.uid) return;
+    setIsSaving(true);
+    try {
+      await addDoc(collection(db, 'medical_history'), {
+        userId: profile.uid,
+        type: 'prescription',
+        result,
+        createdAt: serverTimestamp(),
+      });
+      navigate('/dashboard');
+    } catch (err) {
+      console.error("Save failed", err);
+      setError("Failed to save history. Please try again.");
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -193,8 +218,16 @@ export default function AiScanner() {
                     </div>
                   )}
                 </GlassCard>
-                <button className="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-lg hover:bg-black transition-all flex items-center justify-center gap-3">
-                  <CheckCircle2 className="w-5 h-5" />
+                <button 
+                  onClick={handleSaveResult}
+                  disabled={isSaving}
+                  className="w-full py-4 bg-slate-900 text-white rounded-2xl font-black text-lg hover:bg-black transition-all flex items-center justify-center gap-3 disabled:opacity-50"
+                >
+                  {isSaving ? (
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="w-5 h-5" />
+                  )}
                   Save to Medical History
                 </button>
               </motion.div>

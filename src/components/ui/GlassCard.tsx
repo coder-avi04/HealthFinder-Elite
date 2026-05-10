@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { ReactNode, MouseEvent } from 'react';
+import React, { ReactNode, MouseEvent } from 'react';
 import { motion, useMotionValue, useSpring, useTransform } from 'motion/react';
 import { cn } from '../../lib/utils';
 
@@ -18,8 +18,8 @@ export function GlassCard({ children, className, delay = 0, useTilt = true }: Gl
   const mouseXSpring = useSpring(x);
   const mouseYSpring = useSpring(y);
 
-  const rotateX = useTransform(mouseYSpring, [-0.5, 0.5], ["10deg", "-10deg"]);
-  const rotateY = useTransform(mouseXSpring, [-0.5, 0.5], ["-10deg", "10deg"]);
+  const rotateX = useTransform(mouseYSpring, [-0.5, 0.5], ["8deg", "-8deg"]);
+  const rotateY = useTransform(mouseXSpring, [-0.5, 0.5], ["-8deg", "8deg"]);
 
   const handleMouseMove = (e: MouseEvent<HTMLDivElement>) => {
     if (!useTilt) return;
@@ -44,33 +44,22 @@ export function GlassCard({ children, className, delay = 0, useTilt = true }: Gl
       onMouseMove={handleMouseMove}
       onMouseLeave={handleMouseLeave}
       initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
+      whileInView={{ opacity: 1, y: 0 }}
+      viewport={{ once: true }}
       style={{
         rotateX: useTilt ? rotateX : 0,
         rotateY: useTilt ? rotateY : 0,
         transformStyle: "preserve-3d",
       }}
-      transition={{ duration: 0.5, delay }}
+      transition={{ duration: 0.6, delay, ease: [0.23, 1, 0.32, 1] }}
       className={cn(
-        "relative overflow-hidden bg-white/70 backdrop-blur-xl border border-white/20 shadow-[0_20px_50px_rgba(0,0,0,0.1)] rounded-[32px] group",
+        "relative overflow-hidden bg-white/80 backdrop-blur-xl border border-slate-200 shadow-[0_8px_30px_rgb(0,0,0,0.04)] rounded-[40px] transition-shadow hover:shadow-[0_20px_50px_rgba(0,0,0,0.08)]",
         className
       )}
     >
-      {/* Shine Effect */}
-      <motion.div
-        className="absolute inset-0 z-0 bg-gradient-to-br from-white/40 to-transparent pointer-events-none"
-        style={{
-          transform: "translateZ(50px)",
-        }}
-      />
-      
-      {/* Content */}
-      <div className="relative z-10" style={{ transform: "translateZ(75px)" }}>
+      <div style={{ transform: "translateZ(40px)" }}>
         {children}
       </div>
-
-      {/* Decorative Blur */}
-      <div className="absolute -bottom-24 -right-24 w-48 h-48 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none" />
     </motion.div>
   );
 }

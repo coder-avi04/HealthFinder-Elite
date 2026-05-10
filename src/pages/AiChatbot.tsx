@@ -3,6 +3,9 @@ import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Send, User, Bot, Plus, ShieldCheck, Sparkles } from 'lucide-react';
 import { startMedicalChat } from '../services/gemini';
+import { db } from '../services/firebase';
+import { collection, addDoc, serverTimestamp, query, where, orderBy, limit, getDocs } from 'firebase/firestore';
+import { useAuth } from '../contexts/AuthContext';
 
 interface Message {
   role: 'user' | 'model';
@@ -11,6 +14,7 @@ interface Message {
 }
 
 export default function AiChatbot() {
+  const { profile } = useAuth();
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'model',
@@ -23,6 +27,13 @@ export default function AiChatbot() {
   const scrollRef = useRef<HTMLDivElement>(null);
   const chatSessionRef = useRef<any>(null);
 
+  const suggestions = [
+    "Identify symptoms of fatigue",
+    "Interpret my blood report",
+    "Find a cardiologist nearby",
+    "Allergy precautions"
+  ];
+
   // Initialize chat session
   useEffect(() => {
     const initChat = async () => {
@@ -31,6 +42,36 @@ export default function AiChatbot() {
     initChat();
   }, []);
 
+  // Fetch recent chat history
+  useEffect(() => {
+    async function fetchHistory() {
+      if (!profile?.uid) return;
+      try {
+        const q = query(
+          collection(db, 'chat_history'),
+          where('userId', '==', profile.uid),
+          orderBy('createdAt', 'desc'),
+          limit(10)
+        );
+        const snapshot = await getDocs(q);
+        const history = snapshot.docs.reverse().map(doc => {
+          const data = doc.data();
+          return {
+            role: data.role as 'user' | 'model',
+            text: data.text,
+            timestamp: data.createdAt?.toDate() || new Date()
+          };
+        });
+        if (history.length > 0) {
+          setMessages(history);
+        }
+      } catch (err) {
+        console.error("Chat history fetch failed", err);
+      }
+    }
+    fetchHistory();
+  }, [profile?.uid]);
+
   // Auto scroll to bottom
   useEffect(() => {
     if (scrollRef.current) {
@@ -38,12 +79,13 @@ export default function AiChatbot() {
     }
   }, [messages, isTyping]);
 
-  const handleSend = async () => {
-    if (!input.trim() || isTyping) return;
+  const handleSend = async (messageText?: string) => {
+    const textToSend = messageText || input;
+    if (!textToSend.trim() || isTyping) return;
 
     const userMessage: Message = {
       role: 'user',
-      text: input,
+      text: textToSend,
       timestamp: new Date()
     };
 
@@ -56,7 +98,7 @@ export default function AiChatbot() {
         chatSessionRef.current = await startMedicalChat();
       }
       
-      const response = await chatSessionRef.current.sendMessage({ message: input });
+      const response = await chatSessionRef.current.sendMessage({ message: textToSend });
       
       const modelMessage: Message = {
         role: 'model',
@@ -65,6 +107,25 @@ export default function AiChatbot() {
       };
       
       setMessages(prev => [...prev, modelMessage]);
+
+      // Persist to Firestore
+      if (profile?.uid) {
+        await Promise.all([
+          addDoc(collection(db, 'chat_history'), {
+            userId: profile.uid,
+            role: 'user',
+            text: textToSend,
+            createdAt: serverTimestamp()
+          }),
+          addDoc(collection(db, 'chat_history'), {
+            userId: profile.uid,
+            role: 'model',
+            text: response.text,
+            createdAt: serverTimestamp()
+          })
+        ]);
+      }
+
     } catch (err) {
       console.error(err);
       setMessages(prev => [...prev, {
@@ -165,6 +226,23 @@ export default function AiChatbot() {
 
       {/* Input Area */}
       <div className="p-8 bg-white border-t border-slate-200 shrink-0">
+        <div className="max-w-4xl mx-auto mb-6">
+          <div className="flex flex-wrap gap-2 justify-center">
+            {suggestions.map((s, i) => (
+              <motion.button
+                key={i}
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: i * 0.1 }}
+                onClick={() => handleSend(s)}
+                className="px-4 py-2 bg-slate-50 border border-slate-200 rounded-full text-xs font-bold text-slate-600 hover:bg-white hover:border-indigo-500 hover:text-indigo-600 transition-all shadow-sm"
+              >
+                {s}
+              </motion.button>
+            ))}
+          </div>
+        </div>
+
         <div className="max-w-4xl mx-auto relative group">
           <div className="absolute -inset-1 bg-gradient-to-r from-indigo-500 to-emerald-500 rounded-3xl blur opacity-0 group-focus-within:opacity-20 transition duration-500"></div>
           <div className="relative bg-slate-50 rounded-2xl border border-slate-200 p-2 flex items-center gap-2 shadow-inner">
@@ -180,7 +258,7 @@ export default function AiChatbot() {
               className="flex-1 bg-transparent border-none outline-none text-slate-700 font-medium placeholder:text-slate-400 px-2"
             />
             <button 
-              onClick={handleSend}
+              onClick={() => handleSend()}
               disabled={!input.trim() || isTyping}
               className="px-6 py-3 bg-indigo-600 text-white rounded-xl font-black text-xs uppercase tracking-widest hover:bg-indigo-700 disabled:opacity-50 transition-all flex items-center gap-2 shadow-lg shadow-indigo-600/20"
             >
